@@ -6,6 +6,12 @@
 <title>NM Shop · Blusas</title>
 <meta name="description" content="Blusas con orgullo caleño, básicas y oversize. Envíos a todo Colombia y pago contra entrega.">
 <link rel="icon" href="logo.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NM Shop · Blusas">
+<meta property="og:description" content="Blusas con orgullo caleño, básicas y oversize. Envíos a todo Colombia y pago contra entrega.">
+<meta property="og:image" content="https://shopnm.vercel.app/logo.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#5C1F2C">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,500&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -208,6 +214,15 @@ header{background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.
 .count-row{margin:14px 2px 0;text-align:right}
 @media(max-width:640px){.welcome b{display:block}}
 @supports not (backdrop-filter:blur(1px)){.glass,header,.filters,.chip,.card,.sheet,.search{background:#fff7f8}}
+
+/* ===== Mejoras ===== */
+.tag{background:rgba(255,255,255,.93);color:var(--burgundy-dark)}
+.tag.new{left:auto;right:10px;background:linear-gradient(135deg,#7C283A,#5C1F2C);color:#fff;border-color:rgba(255,255,255,.4)}
+img.fallback{object-fit:contain!important;padding:22%;opacity:.55;background:var(--bg-2)}
+.gallery{display:flex;gap:8px;margin:-6px 0 16px;overflow-x:auto;padding:2px}
+.gallery button{flex:0 0 58px;height:72px;border-radius:10px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--bg-2)}
+.gallery button.on{border-color:var(--burgundy)}
+.gallery img{width:100%;height:100%;object-fit:cover;object-position:top}
 </style>
 </head>
 <body>
@@ -272,6 +287,7 @@ header{background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.
   <div class="sheet">
     <button class="close-btn" data-close aria-label="Cerrar">✕</button>
     <div class="sheet-img" id="pImg"></div>
+    <div class="gallery" id="gallery"></div>
     <div class="pills" id="pPills"></div>
     <h2 id="pName"></h2>
     <div class="price" id="pPrice"></div>
@@ -379,14 +395,15 @@ function rowsToProducts(rows){
   const head = rows[0].map(norm);
   const col = n => head.indexOf(n);
   const ix = { name:col("nombre"), price:col("precio"), talla:col("talla"), temp:col("temporada"),
-               desc:col("descripcion"), img:col("foto"), on:col("disponible") };
+               desc:col("descripcion"), img:col("foto"), on:col("disponible"), nuevo:col("nuevo") };
   return rows.slice(1).map((r,i)=>{
     const g = k => ix[k] > -1 ? (r[ix[k]]||"").trim() : "";
     const price = parseInt(g("price").replace(/[^\d]/g,""),10);
     const state = norm(g("on"));
     return { id:i+1, name:g("name"), price: isNaN(price)?0:price, talla:g("talla"), temp:g("temp"),
-             desc:g("desc"), img:photoUrl(g("img")), state: state==="" ? "si" : state };
-  }).filter(p => p.name && p.state !== "oculto");
+             desc:g("desc"), imgs:g("img").split("|").map(photoUrl).filter(Boolean), isNew:["si","sí","x","1"].includes(norm(g("nuevo"))),
+             state: state==="" ? "si" : state };
+  }).filter(p => p.name && p.state !== "oculto").map(p => (p.img = p.imgs[0] || "", p));
 }
 
 async function fetchCSV(url){
@@ -424,7 +441,8 @@ function renderFilters(){
 function cardHTML(p){
   return `<button class="card" data-name="${esc(p.name)}" aria-label="${esc(p.name)}, ${fmt(p.price)}">
     <div class="card-img">
-      ${p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">`:""}
+      ${p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" decoding="async">`:`<img class="fallback" src="logo.png" alt="">`}
+      ${p.isNew?`<span class="tag new">Nuevo</span>`:""}
       ${p.temp && norm(p.temp)!=="todo el ano" ? `<span class="tag">${esc(p.temp)}</span>`:""}
       ${soldOut(p)?`<div class="sold">Agotada</div>`:""}
     </div>
@@ -449,12 +467,15 @@ function renderGrid(){
 }
 
 /* ---------- producto ---------- */
+function setMain(u){ $("#pImg").innerHTML = `<img src="${esc(u||"logo.png")}" alt="">`; }
 function openProduct(name){
   const p = byName(name); if(!p) return;
   current = p; curQty = 1; $("#pQty").textContent = 1;
-  $("#pImg").innerHTML = p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}">` : "";
+  setMain(p.img);
+  $("#gallery").innerHTML = p.imgs.length>1 ? p.imgs.map((u,i)=>`<button type="button" class="${i===0?"on":""}" data-u="${esc(u)}" aria-label="Foto ${i+1}"><img src="${esc(u)}" alt=""></button>`).join("") : "";
+  $("#gallery").querySelectorAll("button").forEach(b=>b.onclick=()=>{ setMain(b.dataset.u); $("#gallery").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); });
   $("#pPills").innerHTML = [p.talla,p.temp].filter(Boolean).map(x=>`<span class="pill">${esc(x)}</span>`).join("");
-  $("#pName").textContent = p.name; $("#pPrice").textContent = fmt(p.price); $("#pDesc").textContent = p.desc;
+  $("#pName").textContent = p.name; $("#pPrice").textContent = fmt(p.price); $("#pDesc").textContent = p.desc; $("#pDesc").hidden = !p.desc;
   const b = $("#pAdd"); b.disabled = soldOut(p); b.textContent = soldOut(p) ? "Agotada" : "Agregar al carrito";
   const rel = PRODUCTS.filter(x=>x!==p && !soldOut(x) && (x.talla===p.talla||x.temp===p.temp)).slice(0,6);
   $("#rail").innerHTML = rel.map(cardHTML).join("");
@@ -532,6 +553,13 @@ const waLink = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent("¡Ho
 $("#waFloat").onclick = ()=>window.open(waLink,"_blank","noopener");
 $("#footerWa").href = waLink; $("#footerWa").target = "_blank";
 $("#searchInput").oninput = e=>{ term=e.target.value; renderGrid(); };
+
+/* ---------- foto de respaldo si una imagen falla ---------- */
+document.addEventListener("error", e=>{
+  const i = e.target;
+  if(i.tagName!=="IMG" || i.classList.contains("fallback") || i.getAttribute("src")==="logo.png") return;
+  i.classList.add("fallback"); i.src = "logo.png";
+}, true);
 
 /* ---------- arranque ---------- */
 loadProducts().then(list=>{
