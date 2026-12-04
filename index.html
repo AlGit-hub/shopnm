@@ -401,7 +401,7 @@ function rowsToProducts(rows){
     const price = parseInt(g("price").replace(/[^\d]/g,""),10);
     const state = norm(g("on"));
     return { id:i+1, name:g("name"), price: isNaN(price)?0:price, talla:g("talla"), temp:g("temp"),
-             desc:g("desc"), imgs:g("img").split("|").map(photoUrl).filter(Boolean), isNew:["si","sí","x","1"].includes(norm(g("nuevo"))),
+             desc:g("desc"), imgs:g("img").split("|").map(photoUrl).filter(Boolean), isNew:["si","x","1","true","verdadero"].includes(norm(g("nuevo"))),
              state: state==="" ? "si" : state };
   }).filter(p => p.name && p.state !== "oculto").map(p => (p.img = p.imgs[0] || "", p));
 }
